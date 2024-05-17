@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, query, orderBy, onSnapshot, where } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import Image from 'next/image';
 import close from '@/public/main_content/arrow1.svg';
@@ -22,7 +22,10 @@ const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
         const fetchNotifications = async () => {
             try {
                 const notificationsCollection = collection(firestore, 'notifications');
-                const q = query(notificationsCollection, orderBy('timestamp', 'desc'));
+                const q = query(notificationsCollection, 
+                    where('type', 'in', ['wrong_route', 'correct_route']),
+                    orderBy('timestamp', 'desc')
+                );
                 const unsubscribe = onSnapshot(q, (querySnapshot) => {
                     const newNotifications = querySnapshot.docs.map(doc => {
                         const data = doc.data();
@@ -34,16 +37,17 @@ const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
                             type: data.type,
                             userUID: data.userUID
                         };
-                    }).filter(notification => notification.type === 'wrong_route' || notification.type === 'correct_route');
+                    });
                     setNotifications(newNotifications);
                 });
-    
+        
                 return unsubscribe;
             } catch (error) {
                 console.error('Error fetching notifications:', error);
                 return () => {}; 
             }
         };
+        
     
         const unsubscribe = fetchNotifications();
     

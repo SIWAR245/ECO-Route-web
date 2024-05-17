@@ -123,11 +123,7 @@ const Stats = () => {
               </div>
             </div>
           </div>
-          <div className='col-lg-5 col-md-12 col-sm-12'>
-            <div className='stats-box'>
-            </div>
-          </div>
-          <div className='col-lg-4 col-md-12 col-sm-12'>
+          <div className='col-lg-9 col-md-12 col-sm-12'>
             <div className='stats-box'>
               {binLocations.length > 0 && <Map bins={binLocations} />}
             </div>

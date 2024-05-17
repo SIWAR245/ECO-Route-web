@@ -93,9 +93,6 @@ const NotificationPopupContent = ({ notification, employeeDetails, onClose }) =>
                                 <div style={{ borderRadius: '50%', overflow: 'hidden', width: '100px', height: '100px' }}>
                                     <Image src={employeeDetails.imageUrl} alt="Employee Image" width={100} height={100} objectFit="contain" />
                                 </div>
-                                <div style={{ position: 'absolute', bottom: '-1px', left: '22px', backgroundColor: 'white', borderRadius: '50%', paddingLeft: '10px', paddingRight: '10px' }}>
-                                    <span className='teal'>★4.0</span>
-                                </div>
                             </div>
                         )}
                         {employeeDetails && (
