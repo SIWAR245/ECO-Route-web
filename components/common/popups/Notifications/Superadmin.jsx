@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { getFirestore, collection, query, orderBy, onSnapshot, where } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
 import Image from 'next/image';
 import close from '@/public/main_content/arrow1.svg';
 import danger from '@/public/main_content/notif2.svg';
@@ -8,99 +7,69 @@ import tick from '@/public/main_content/tick.svg';
 import NotificationPopupContent from './Admin/NotificationPopupContent';
 import sensor1 from '@/public/main_content/notif3.svg';
 
-const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
+const NotifSuperAdminPopup = ({ isOpen, onClose, sensorStatus }) => {
     const [filter, setFilter] = useState('all');
     const [notifications, setNotifications] = useState([]);
     const [employeeDetails, setEmployeeDetails] = useState({});
     const [selectedNotification, setSelectedNotification] = useState(null);
-    const [db, setDb] = useState(null);
+    const db = getFirestore();
 
     useEffect(() => {
-        const firestore = getFirestore();
-        setDb(firestore);
-    
-        const fetchNotifications = async () => {
-            try {
-                const notificationsCollection = collection(firestore, 'notifications');
-                const q = query(notificationsCollection, 
-                    where('type', 'in', ['wrong_route', 'correct_route']),
-                    orderBy('timestamp', 'desc')
-                );
-                const unsubscribe = onSnapshot(q, (querySnapshot) => {
-                    const newNotifications = querySnapshot.docs.map(doc => {
-                        const data = doc.data();
-                        const timestamp = data.timestamp.toDate().toLocaleString('en-US', { timeZone: 'UTC' });
-                        return {
-                            id: doc.id,
-                            routeId: data.routeId,
-                            timestamp,
-                            type: data.type,
-                            userUID: data.userUID
-                        };
-                    });
-                    setNotifications(newNotifications);
-                });
-        
-                return unsubscribe;
-            } catch (error) {
-                console.error('Error fetching notifications:', error);
-                return () => {}; 
-            }
-        };
-        
-    
-        const unsubscribe = fetchNotifications();
-    
-        return () => {
-            if (typeof unsubscribe === 'function') {
-                unsubscribe();
-            }
-        };
-    }, []);
-    
+        if (!isOpen) return;
+        const notificationsCollection = collection(db, 'notifications');
+        const q = query(notificationsCollection, 
+            where('type', 'in', ['wrong_route', 'correct_route']),
+            orderBy('timestamp', 'desc')
+        );
+
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const newNotifications = querySnapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    routeId: data.routeId,
+                    timestamp: data.timestamp.toDate().toLocaleString('en-US', { timeZone: 'UTC' }),
+                    type: data.type,
+                    userUID: data.userUID
+                };
+            });
+            setNotifications(newNotifications);
+        }, error => console.error('Error fetching notifications:', error));
+
+        return () => unsubscribe();
+    }, [isOpen, db]);
+
     useEffect(() => {
-        if (db && notifications.length > 0) {
-            const fetchEmployeeDetails = async () => {
-                const employeeDetailsObj = {};
-                const auth = getAuth();
-                try {
-                    const employeesCollection = collection(db, 'employees');
-                    for (const notification of notifications) {
-                        const employeeQuery = query(employeesCollection, where('uid', '==', notification.userUID));
-                        const unsubscribe = onSnapshot(employeeQuery, (employeeSnapshot) => {
-                            employeeSnapshot.forEach(doc => {
-                                const employeeData = doc.data();
-                                if (notification.type === 'wrong_route') {
-                                    employeeDetailsObj[notification.userUID] = {
-                                        ...employeeData,
-                                        type: 'wrong_route'
-                                    };
-                                } else if (notification.type === 'correct_route') {
-                                    employeeDetailsObj[notification.userUID] = {
-                                        ...employeeData,
-                                        type: 'correct_route'
-                                    };
-                                }
-                                setEmployeeDetails(prevDetails => ({
-                                    ...prevDetails,
-                                    ...employeeDetailsObj
-                                }));
-                            });
-                        });
-                    }
-                } catch (error) {
-                    console.error('Error fetching employee details:', error);
-                }
-            };
-            
-            fetchEmployeeDetails();
-        }
-    }, [db, notifications]);
-    
+        if (notifications.length === 0) return;
+        const fetchEmployeeDetails = async () => {
+            const employeeDetailsObj = {};
+            const employeesCollection = collection(db, 'employees');
+
+            notifications.forEach(notification => {
+                const employeeQuery = query(employeesCollection, where('uid', '==', notification.userUID));
+                onSnapshot(employeeQuery, (employeeSnapshot) => {
+                    employeeSnapshot.forEach(doc => {
+                        const employeeData = doc.data();
+                        employeeDetailsObj[notification.userUID] = {
+                            ...employeeData,
+                            type: notification.type
+                        };
+                        setEmployeeDetails(prevDetails => ({
+                            ...prevDetails,
+                            ...employeeDetailsObj
+                        }));
+                    });
+                }, error => console.error('Error fetching employee details:', error));
+            });
+        };
+        
+        fetchEmployeeDetails();
+    }, [notifications, db]);
+
     useEffect(() => {
         console.log("Sensor status received:", sensorStatus);
     }, [sensorStatus]);
-    
+
     const handleFilter = (type) => {
         setFilter(type);
     };
@@ -114,7 +83,6 @@ const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
         return acc;
     }, {});
 
-    
     const filteredNotifications = Object.entries(groupedNotifications)
         .filter(([date]) => {
             if (filter === 'all') return true;
@@ -148,11 +116,9 @@ const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
         setSelectedNotification(null);
     };
 
-
     return (
-        
-         <>
-            {isOpen && db && (
+        <>
+            {isOpen && (
                 <>
                     <div className="overlay" onClick={onClose}></div>
                     <div className="popupNotif">
@@ -227,6 +193,5 @@ const NotifSuperAdminPopup = ({ isOpen, onClose , sensorStatus }) => {
         </>
     );
 };
-
 
 export default NotifSuperAdminPopup;
